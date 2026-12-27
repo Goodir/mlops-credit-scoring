@@ -1,0 +1,10 @@
+*
+!requirements*.txt
+!app.py
+!scripts/*.py
+!models/A.onnx
+!models/B.onnx
+!models/quality.csv
+!.dvc/config
+!data/credit.csv.dvc
+!data/store/**

@@ -1,0 +1,17 @@
+groups:
+  - name: scoring
+    rules:
+      - alert: ScoringDown
+        expr: up{job="backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: API не отдает метрики уже 2 минуты
+      - alert: ScoringSlow
+        expr: histogram_quantile(0.95, sum by (version, le) (rate(scoring_request_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'У модели {{ $labels.version }} p95 выше 500 мс'

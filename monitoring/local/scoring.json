@@ -1,0 +1,427 @@
+{
+  "uid": "scoring",
+  "title": "Кредитный скоринг",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {"from": "now-6h", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "API",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "up{job=\"backend\"}"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {
+        "1": {"text": "Работает", "color": "green"},
+        "0": {"text": "Недоступен", "color": "red"}
+      }}]}}
+    },
+    {
+      "id": 2, "type": "stat", "title": "Прогнозов с запуска API",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "sum(scoring_predictions_total{job=\"backend\"}) or vector(0)"}]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Время расчета с запуска API, p95",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "options": {"textMode": "value_and_name", "graphMode": "none"},
+      "fieldConfig": {
+        "defaults": {"unit": "ms", "decimals": 2, "noValue": "Нет прогнозов"},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "Модель A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+          {"matcher": {"id": "byName", "options": "Модель B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}
+        ]
+      },
+      "targets": [{
+        "refId": "A", "instant": true, "range": false, "legendFormat": "Модель {{version}}",
+        "expr": "1000 * histogram_quantile(0.95, sum by (version, le) (scoring_request_seconds_bucket{job=\"backend\"}))"
+      }]
+    },
+    {
+      "id": 25,
+      "type": "row",
+      "title": "Качество и дрифт по дням · 14 дней",
+      "gridPos": {"x": 0, "y": 4, "w": 24, "h": 1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "Данные",
+      "gridPos": {"x": 0, "y": 5, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "group(scoring_daily{job=\"backend\",source=\"demo\",metric=\"rows\"}) or 0 * group(scoring_daily{job=\"backend\",source=\"csv\",metric=\"rows\"})"}],
+      "options": {"graphMode": "none", "colorMode": "none", "textMode": "value"},
+      "fieldConfig": {"defaults": {"noValue": "Нет проверки", "mappings": [{"type": "value", "options": {"1": {"text": "Имитация"}, "0": {"text": "CSV"}}}]}},
+      "description": "По умолчанию моделирую 14 дней на отложенных данных. При подключении своего CSV показываю только проверки по файлу."
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "Со сдвигом",
+      "gridPos": {"x": 4, "y": 5, "w": 5, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "scoring_drift_share{job=\"backend\"}"}],
+      "options": {"graphMode": "none", "colorMode": "none", "textMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "decimals": 1, "noValue": "Нет проверки"}},
+      "description": "Evidently сравнивает распределения 13 признаков. Порог для запуска обучения равен 30%."
+    },
+    {
+      "id": 27,
+      "type": "stat",
+      "title": "Δ ROC-AUC",
+      "gridPos": {"x": 9, "y": 5, "w": 5, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "scoring_drift_auc{job=\"backend\",sample=\"current\"} - on(version) scoring_drift_auc{job=\"backend\",sample=\"reference\"}", "legendFormat": "{{version}}"}],
+      "options": {"graphMode": "none", "textMode": "value_and_name", "orientation": "vertical"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 4}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]},
+      "description": "ROC-AUC на текущей выборке минус ROC-AUC на эталонной. Порог для переобучения при падении ROC-AUC равен 0,03."
+    },
+    {
+      "id": 28,
+      "type": "stat",
+      "title": "Δ калибровки",
+      "gridPos": {"x": 14, "y": 5, "w": 5, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "100 * scoring_calibration_change{job=\"backend\"}", "legendFormat": "{{version}}"}],
+      "options": {"graphMode": "none", "textMode": "value_and_name", "orientation": "vertical"},
+      "fieldConfig": {"defaults": {"unit": "suffix: п.п.", "decimals": 2}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]},
+      "description": "Среднее изменение ошибки калибровки по группам риска. Порог 5 п.п."
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Проверка дрифта",
+      "gridPos": {"x": 19, "y": 5, "w": 5, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "1000 * scoring_drift_checked_seconds{job=\"backend\"}"}],
+      "options": {"graphMode": "none", "colorMode": "none", "textMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "dateTimeAsLocal", "decimals": 0, "noValue": "Нет проверки"}}
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "ROC-AUC",
+      "description": "Сравниваю обе рабочие модели на одних и тех же клиентах за каждый день. Чем выше ROC-AUC, тем лучше модель отделяет будущие дефолты.",
+      "gridPos": {"x": 0, "y": 9, "w": 12, "h": 7},
+      "timeFrom": "15d",
+      "hideTimeOverride": true,
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "max by (day, version) (scoring_daily{job=\"backend\",metric=\"auc_current\"})", "format": "table"}],
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "day", "desc": false}]}}, {"id": "groupingToMatrix", "options": {"columnField": "version", "rowField": "day", "valueField": "Value"}}, {"id": "convertFieldType", "options": {"conversions": [{"targetField": "day\\version", "destinationType": "time", "dateFormat": "YYYY-MM-DD"}]}}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}},
+      "fieldConfig": {"defaults": {"unit": "short", "custom": {"lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 0}, "decimals": 3}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]}
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "F1",
+      "description": "F1 для дефолта при пороге 0,5. Учитывает и точность, и полноту.",
+      "gridPos": {"x": 12, "y": 9, "w": 12, "h": 7},
+      "timeFrom": "15d",
+      "hideTimeOverride": true,
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "max by (day, version) (scoring_daily{job=\"backend\",metric=\"f1\"})", "format": "table"}],
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "day", "desc": false}]}}, {"id": "groupingToMatrix", "options": {"columnField": "version", "rowField": "day", "valueField": "Value"}}, {"id": "convertFieldType", "options": {"conversions": [{"targetField": "day\\version", "destinationType": "time", "dateFormat": "YYYY-MM-DD"}]}}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}},
+      "fieldConfig": {"defaults": {"unit": "short", "custom": {"lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 0}, "decimals": 3}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]}
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "Precision · доля верных прогнозов дефолта",
+      "description": "Из всех клиентов, которым модель предсказала дефолт, сколько действительно его допустили.",
+      "gridPos": {"x": 0, "y": 16, "w": 12, "h": 7},
+      "timeFrom": "15d",
+      "hideTimeOverride": true,
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "max by (day, version) (scoring_daily{job=\"backend\",metric=\"precision\"})", "format": "table"}],
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "day", "desc": false}]}}, {"id": "groupingToMatrix", "options": {"columnField": "version", "rowField": "day", "valueField": "Value"}}, {"id": "convertFieldType", "options": {"conversions": [{"targetField": "day\\version", "destinationType": "time", "dateFormat": "YYYY-MM-DD"}]}}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "custom": {"lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 0}, "decimals": 1}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]}
+    },
+    {
+      "id": 34,
+      "type": "timeseries",
+      "title": "Recall · доля найденных дефолтов",
+      "description": "Какую часть всех дефолтов нашла модель при пороге 0,5.",
+      "gridPos": {"x": 12, "y": 16, "w": 12, "h": 7},
+      "timeFrom": "15d",
+      "hideTimeOverride": true,
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "max by (day, version) (scoring_daily{job=\"backend\",metric=\"recall\"})", "format": "table"}],
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "day", "desc": false}]}}, {"id": "groupingToMatrix", "options": {"columnField": "version", "rowField": "day", "valueField": "Value"}}, {"id": "convertFieldType", "options": {"conversions": [{"targetField": "day\\version", "destinationType": "time", "dateFormat": "YYYY-MM-DD"}]}}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "custom": {"lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 0}, "decimals": 1}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]}
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "Дрифт признаков · порог 30%",
+      "description": "Доля из 13 признаков, по которым Evidently нашел сдвиг относительно эталона.",
+      "gridPos": {"x": 0, "y": 23, "w": 12, "h": 7},
+      "timeFrom": "15d",
+      "hideTimeOverride": true,
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "max by (day, version) (scoring_daily{job=\"backend\",metric=\"drift_share\"})", "format": "table"}],
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "day", "desc": false}]}}, {"id": "groupingToMatrix", "options": {"columnField": "version", "rowField": "day", "valueField": "Value"}}, {"id": "convertFieldType", "options": {"conversions": [{"targetField": "day\\version", "destinationType": "time", "dateFormat": "YYYY-MM-DD"}]}}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": false}},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "custom": {"lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 8, "axisSoftMax": 0.33, "thresholdsStyle": {"mode": "dashed"}}, "decimals": 1, "color": {"mode": "fixed", "fixedColor": "blue"}, "min": 0, "displayName": "Дрифт", "thresholds": {"mode": "absolute", "steps": [{"color": "transparent", "value": null}, {"color": "red", "value": 0.3}]}}, "overrides": []}
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "Изменение ошибки калибровки · порог 5 п.п.",
+      "description": "Сравниваю ошибку прогноза по группам риска с эталоном. Это косвенный признак concept drift.",
+      "gridPos": {"x": 12, "y": 23, "w": 12, "h": 7},
+      "timeFrom": "15d",
+      "hideTimeOverride": true,
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "100 * max by (day, version) (scoring_daily{job=\"backend\",metric=\"calibration_change\"})", "format": "table"}],
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "day", "desc": false}]}}, {"id": "groupingToMatrix", "options": {"columnField": "version", "rowField": "day", "valueField": "Value"}}, {"id": "convertFieldType", "options": {"conversions": [{"targetField": "day\\version", "destinationType": "time", "dateFormat": "YYYY-MM-DD"}]}}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}},
+      "fieldConfig": {"defaults": {"unit": "suffix: п.п.", "custom": {"lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 0, "axisSoftMax": 5.5, "thresholdsStyle": {"mode": "dashed"}}, "decimals": 2, "min": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "transparent", "value": null}, {"color": "red", "value": 5}]}}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]}
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "ROC-AUC относительно эталона · порог −0,03",
+      "description": "Из ROC-AUC за день вычитаю ROC-AUC на эталоне. Падение на 0,03 и больше служит поводом для переобучения.",
+      "gridPos": {"x": 0, "y": 30, "w": 12, "h": 7},
+      "timeFrom": "15d",
+      "hideTimeOverride": true,
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "max by (day, version) (scoring_daily{job=\"backend\",metric=\"auc_change\"})", "format": "table"}],
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "day", "desc": false}]}}, {"id": "groupingToMatrix", "options": {"columnField": "version", "rowField": "day", "valueField": "Value"}}, {"id": "convertFieldType", "options": {"conversions": [{"targetField": "day\\version", "destinationType": "time", "dateFormat": "YYYY-MM-DD"}]}}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}},
+      "fieldConfig": {"defaults": {"unit": "short", "custom": {"lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 0, "axisSoftMin": -0.033, "thresholdsStyle": {"mode": "dashed"}}, "decimals": 3, "thresholds": {"mode": "absolute", "steps": [{"color": "transparent", "value": null}, {"color": "red", "value": -0.03}]}}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]}
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "Заявки за день · порог 5 000",
+      "description": "Сколько размеченных заявок проверил Airflow. Запросы из формы сюда не входят.",
+      "gridPos": {"x": 12, "y": 30, "w": 12, "h": 7},
+      "timeFrom": "15d",
+      "hideTimeOverride": true,
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "max by (day, version) (scoring_daily{job=\"backend\",metric=\"rows\"})", "format": "table"}],
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "day", "desc": false}]}}, {"id": "groupingToMatrix", "options": {"columnField": "version", "rowField": "day", "valueField": "Value"}}, {"id": "convertFieldType", "options": {"conversions": [{"targetField": "day\\version", "destinationType": "time", "dateFormat": "YYYY-MM-DD"}]}}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": false}},
+      "fieldConfig": {"defaults": {"unit": "none", "custom": {"lineWidth": 0, "showPoints": "never", "pointSize": 6, "fillOpacity": 70, "drawStyle": "bars", "axisSoftMax": 5500.0, "thresholdsStyle": {"mode": "dashed"}}, "decimals": 0, "color": {"mode": "fixed", "fixedColor": "blue"}, "min": 0, "displayName": "Заявки", "thresholds": {"mode": "absolute", "steps": [{"color": "transparent", "value": null}, {"color": "red", "value": 5000}]}}, "overrides": []}
+    },
+    {
+      "id": 15, "type": "row", "title": "Качество моделей на тесте из 6 000 клиентов · порог 0,5",
+      "gridPos": {"x": 0, "y": 37, "w": 24, "h": 1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 16, "type": "bargauge", "title": "ROC-AUC",
+      "gridPos": {"x": 0, "y": 38, "w": 6, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "scoring_model_quality{job=\"backend\",stage=\"active\",metric=\"roc_auc\"}", "legendFormat": "{{version}}"}],
+      "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 4, "min": 0, "max": 1}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]},
+      "description": "Как часто у клиента с дефолтом прогноз риска выше, чем у клиента без дефолта. От порога не зависит."
+    },
+    {
+      "id": 17, "type": "bargauge", "title": "F1",
+      "gridPos": {"x": 6, "y": 38, "w": 6, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "scoring_model_quality{job=\"backend\",stage=\"active\",metric=\"f1\"}", "legendFormat": "{{version}}"}],
+      "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 4, "min": 0, "max": 1}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]},
+      "description": "Среднее гармоническое Precision и Recall для класса 1."
+    },
+    {
+      "id": 18, "type": "bargauge", "title": "Precision",
+      "gridPos": {"x": 12, "y": 38, "w": 6, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "scoring_model_quality{job=\"backend\",stage=\"active\",metric=\"precision\"}", "legendFormat": "{{version}}"}],
+      "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "decimals": 1, "min": 0, "max": 1}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]},
+      "description": "Какая доля прогнозов дефолта подтвердилась."
+    },
+    {
+      "id": 19, "type": "bargauge", "title": "Recall",
+      "gridPos": {"x": 18, "y": 38, "w": 6, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "scoring_model_quality{job=\"backend\",stage=\"active\",metric=\"recall\"}", "legendFormat": "{{version}}"}],
+      "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "decimals": 1, "min": 0, "max": 1}, "overrides": [{"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}, {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}]},
+      "description": "Какую долю фактических дефолтов нашла модель."
+    },
+    {
+      "id": 20, "type": "table", "title": "Матрица ошибок · модель A",
+      "gridPos": {"x": 0, "y": 43, "w": 12, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "sum by (actual, predicted) (scoring_confusion{job=\"backend\",version=\"A\"})", "format": "table"}],
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "fieldConfig": {"defaults": {"decimals": 0, "custom": {"align": "center", "minWidth": 80}}, "overrides": [{"matcher": {"id": "byType", "options": "string"}, "properties": [{"id": "displayName", "value": "Факт"}, {"id": "mappings", "value": [{"type": "value", "options": {"0": {"text": "Без дефолта"}, "1": {"text": "Дефолт"}}}]}]}]},
+      "description": "Прогноз 1 означает дефолт, прогноз 0 означает отсутствие дефолта. Сверху справа ложные срабатывания, снизу слева пропущенные дефолты.",
+      "transformations": [{"id": "groupingToMatrix", "options": {"columnField": "predicted", "rowField": "actual", "valueField": "Value"}}, {"id": "organize", "options": {"renameByName": {"0": "Прогноз 0", "1": "Прогноз 1"}}}]
+    },
+    {
+      "id": 21, "type": "table", "title": "Матрица ошибок · модель B",
+      "gridPos": {"x": 12, "y": 43, "w": 12, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "sum by (actual, predicted) (scoring_confusion{job=\"backend\",version=\"B\"})", "format": "table"}],
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "fieldConfig": {"defaults": {"decimals": 0, "custom": {"align": "center", "minWidth": 80}}, "overrides": [{"matcher": {"id": "byType", "options": "string"}, "properties": [{"id": "displayName", "value": "Факт"}, {"id": "mappings", "value": [{"type": "value", "options": {"0": {"text": "Без дефолта"}, "1": {"text": "Дефолт"}}}]}]}]},
+      "description": "Прогноз 1 означает дефолт, прогноз 0 означает отсутствие дефолта. Сверху справа ложные срабатывания, снизу слева пропущенные дефолты.",
+      "transformations": [{"id": "groupingToMatrix", "options": {"columnField": "predicted", "rowField": "actual", "valueField": "Value"}}, {"id": "organize", "options": {"renameByName": {"0": "Прогноз 0", "1": "Прогноз 1"}}}]
+    },
+    {
+      "id": 8, "type": "row", "title": "A/B по запросам с запуска API",
+      "gridPos": {"x": 0, "y": 48, "w": 24, "h": 1},
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 9, "type": "piechart", "title": "Распределение запросов",
+      "description": "Для B выделено 20% ID. Один клиент может отправить несколько запросов, поэтому доля запросов у B может отличаться от 20%.",
+      "gridPos": {"x": 0, "y": 49, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{
+        "refId": "A", "instant": true, "range": false, "legendFormat": "{{version}}",
+        "expr": "sum by (version) (scoring_predictions_total{job=\"backend\"})"
+      }],
+      "options": {
+        "pieType": "donut", "displayLabels": ["name", "percent"],
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "values": ["value"]}
+      },
+      "fieldConfig": {
+        "defaults": {"decimals": 0, "noValue": "Нет прогнозов"},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+          {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}
+        ]
+      }
+    },
+    {
+      "id": 10, "type": "bargauge", "title": "Доля прогнозов дефолта",
+      "description": "Для каждой модели делю число прогнозов с вероятностью от 50% на все ее прогнозы. Фактических исходов в API нет.",
+      "gridPos": {"x": 8, "y": 49, "w": 9, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{
+        "refId": "A", "instant": true, "range": false, "legendFormat": "{{version}}",
+        "expr": "100 * (sum by (version) (scoring_predictions_total{job=\"backend\",decision=\"1\"}) or 0 * sum by (version) (scoring_predictions_total{job=\"backend\"})) / (sum by (version) (scoring_predictions_total{job=\"backend\"}) > 0)"
+      }],
+      "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true},
+      "fieldConfig": {
+        "defaults": {"unit": "percent", "min": 0, "max": 100, "decimals": 1, "noValue": "Нет прогнозов"},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+          {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}
+        ]
+      }
+    },
+    {
+      "id": 11, "type": "stat", "title": "Разница долей, B минус A",
+      "description": "Разница в процентных пунктах. Плюс означает, что B чаще прогнозирует дефолт, минус означает, что реже. Это не оценка точности.",
+      "gridPos": {"x": 17, "y": 49, "w": 7, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{
+        "refId": "A", "instant": true, "range": false,
+        "expr": "100 * ((sum(scoring_predictions_total{job=\"backend\",version=\"B\",decision=\"1\"}) or vector(0)) / (sum(scoring_predictions_total{job=\"backend\",version=\"B\"}) > 0) - (sum(scoring_predictions_total{job=\"backend\",version=\"A\",decision=\"1\"}) or vector(0)) / (sum(scoring_predictions_total{job=\"backend\",version=\"A\"}) > 0))"
+      }],
+      "options": {"graphMode": "none", "colorMode": "none", "textMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "suffix: п.п.", "decimals": 1, "noValue": "Нужны обе модели"}}
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Как менялась доля запросов A и B",
+      "gridPos": {"x": 0, "y": 56, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{
+        "refId": "A", "legendFormat": "{{version}}",
+        "expr": "100 * sum by (version) (scoring_predictions_total{job=\"backend\"}) / scalar(sum(scoring_predictions_total{job=\"backend\"}) > 0)"
+      }],
+      "options": {"tooltip": {"mode": "multi"}},
+      "fieldConfig": {
+        "defaults": {"unit": "percent", "min": 0, "max": 100, "decimals": 1, "custom": {"lineInterpolation": "stepAfter"}},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+          {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}
+        ]
+      }
+    },
+    {
+      "id": 13, "type": "timeseries", "title": "Как менялась доля прогнозов дефолта",
+      "description": "В каждой точке учитываются все запросы с момента запуска API до указанного времени.",
+      "gridPos": {"x": 12, "y": 56, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{
+        "refId": "A", "legendFormat": "{{version}}",
+        "expr": "100 * (sum by (version) (scoring_predictions_total{job=\"backend\",decision=\"1\"}) or 0 * sum by (version) (scoring_predictions_total{job=\"backend\"})) / (sum by (version) (scoring_predictions_total{job=\"backend\"}) > 0)"
+      }],
+      "options": {"tooltip": {"mode": "multi"}},
+      "fieldConfig": {
+        "defaults": {"unit": "percent", "min": 0, "max": 100, "decimals": 1, "custom": {"lineInterpolation": "stepAfter"}},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "A"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+          {"matcher": {"id": "byName", "options": "B"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}
+        ]
+      }
+    },
+    {
+      "id": 22, "type": "row", "title": "Проверка после переобучения",
+      "gridPos": {"x": 0, "y": 63, "w": 24, "h": 1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 23, "type": "table", "title": "Разница на тесте, кандидат минус модель в API",
+      "gridPos": {"x": 0, "y": 64, "w": 17, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "scoring_model_quality{job=\"backend\",stage=\"candidate\"} - on (version, metric) scoring_model_quality{job=\"backend\",stage=\"active\"}", "format": "table"}],
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "fieldConfig": {"defaults": {"decimals": 4, "custom": {"align": "center", "minWidth": 80}}, "overrides": [{"matcher": {"id": "byType", "options": "string"}, "properties": [{"id": "displayName", "value": "Модель"}]}]},
+      "description": "Из метрик последнего кандидата вычитаю метрики модели в API. Например, +0,01 для Recall означает рост на 1 п.п. До первого переобучения данных нет.",
+      "transformations": [{"id": "groupingToMatrix", "options": {"columnField": "metric", "rowField": "version", "valueField": "Value"}}, {"id": "organize", "options": {"renameByName": {"roc_auc": "ROC-AUC", "f1": "F1", "precision": "Precision", "recall": "Recall"}}}]
+    },
+    {
+      "id": 24, "type": "stat", "title": "Проверка кандидатов",
+      "gridPos": {"x": 17, "y": 64, "w": 7, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "instant": true, "range": false, "expr": "1000 * scoring_candidate_checked_seconds{job=\"backend\"}"}],
+      "options": {"graphMode": "none", "colorMode": "none", "textMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "dateTimeAsLocal", "decimals": 0, "noValue": "Нет проверки"}},
+      "description": "Дата последней успешной проверки новых моделей. Рабочие модели в API обновляются вручную."
+    },
+    {
+      "id": 14, "type": "row", "title": "Нагрузка и логи",
+      "gridPos": {"x": 0, "y": 69, "w": 24, "h": 1},
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Прогнозы по моделям и классам",
+      "gridPos": {"x": 0, "y": 70, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{
+        "refId": "A", "legendFormat": "{{version}}, класс {{decision}}",
+        "expr": "scoring_predictions_total{job=\"backend\"}"
+      }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "CPU, ядра",
+      "gridPos": {"x": 8, "y": 70, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "legendFormat": "API", "expr": "rate(process_cpu_seconds_total{job=\"backend\"}[1m])"}]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Память, МиБ",
+      "gridPos": {"x": 16, "y": 70, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "legendFormat": "API", "expr": "process_resident_memory_bytes{job=\"backend\"} / 1024^2"}]
+    },
+    {
+      "id": 7, "type": "logs", "title": "Логи приложения",
+      "gridPos": {"x": 0, "y": 77, "w": 24, "h": 9},
+      "datasource": {"type": "loki", "uid": "loki"},
+      "options": {"showTime": true, "wrapLogMessage": true},
+      "targets": [{"refId": "A", "expr": "{app=~\"backend|frontend\"} != \"/health\" != \"/metrics\""}]
+    }
+  ]
+}

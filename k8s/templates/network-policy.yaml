@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend
+spec:
+  podSelector:
+    matchLabels:
+      app: backend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [traefik, monitoring]
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [frontend, smoke]
+      ports:
+        - port: 8000
+          protocol: TCP

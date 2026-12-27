@@ -1,0 +1,6 @@
+backendImage: scoring-backend:dev
+frontendImage: scoring-frontend:dev
+host: scoring.test
+tlsSecret: ""
+pullSecret: ""
+bPercent: 20

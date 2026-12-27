@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Кредитный скоринг</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px }
+    th, td { text-align: left; padding: 3px 8px 3px 0 }
+    input { width: 90px }
+    input, select, button { font: inherit }
+  </style>
+</head>
+<body>
+  <h2>Кредитный скоринг</h2>
+  <form>
+    <label>Пример
+      <select id="example">
+        <option>С просрочкой</option>
+        <option>Без просрочек</option>
+      </select>
+    </label>
+    <p><label>ID клиента <input type="number" name="client_id" required></label></p>
+    <p><label>Лимит, NT$ <input type="number" name="limit_bal" min="1" required></label></p>
+
+    <table>
+      <thead><tr><th>Месяц</th><th>Статус</th><th>Платеж, NT$</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <p><button>Рассчитать</button></p>
+    <output></output>
+  </form>
+
+  <script>
+    const form = document.querySelector('form')
+    const result = document.querySelector('output')
+    const months = ['Сентябрь', 'Август', 'Июль', 'Июнь', 'Май', 'Апрель']
+    const examples = [
+      [1, 20000, [2, 2, -1, -1, -2, -2], [0, 689, 0, 0, 0, 0]],
+      [3, 90000, [0, 0, 0, 0, 0, 0], [1518, 1500, 1000, 1000, 1000, 5000]]
+    ]
+
+    function fill() {
+      const [id, limit, status, payments] = examples[form.example.selectedIndex]
+      form.client_id.value = id
+      form.limit_bal.value = limit
+      document.querySelector('tbody').innerHTML = months.map((month, i) => `
+        <tr>
+          <td>${month}</td>
+          <td><input type="number" name="status" value="${status[i]}" min="-2" max="9" aria-label="Статус, ${month}" required></td>
+          <td><input type="number" name="payments" value="${payments[i]}" min="0" aria-label="Платеж, ${month}" required></td>
+        </tr>`).join('')
+    }
+
+    fill()
+    form.example.onchange = fill
+    form.oninput = () => result.value = ''
+
+    form.onsubmit = async event => {
+      event.preventDefault()
+      const data = new FormData(form)
+      const client = {
+        client_id: Number(data.get('client_id')),
+        limit_bal: Number(data.get('limit_bal')),
+        status: data.getAll('status').map(Number),
+        payments: data.getAll('payments').map(Number)
+      }
+
+      result.value = 'Считаю...'
+      const response = await fetch('/predict', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(client)
+      }).catch(() => null)
+
+      if (!result.value) return
+      if (!response?.ok) {
+        result.value = 'Не удалось получить прогноз'
+        return
+      }
+
+      const {probability, version, decision} = await response.json()
+      const percent = (probability * 100).toLocaleString('ru-RU', {maximumFractionDigits: 1})
+      result.value = `Вероятность дефолта ${percent}% (модель ${version}, класс ${decision})`
+    }
+  </script>
+</body>
+</html>

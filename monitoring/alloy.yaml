@@ -1,0 +1,51 @@
+controller:
+  type: deployment
+  replicas: 1
+
+rbac:
+  namespaces: [scoring-staging, scoring-production]
+  rules:
+    - apiGroups: [""]
+      resources: [pods, pods/log]
+      verbs: [get, list, watch]
+
+alloy:
+  configMap:
+    content: |
+      discovery.kubernetes "scoring" {
+        role = "pod"
+        namespaces {
+          names = ["scoring-staging", "scoring-production"]
+        }
+        selectors {
+          role  = "pod"
+          label = "app in (backend,frontend)"
+        }
+      }
+
+      discovery.relabel "scoring" {
+        targets = discovery.kubernetes.scoring.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+      }
+
+      loki.source.kubernetes "scoring" {
+        targets    = discovery.relabel.scoring.output
+        forward_to = [loki.write.local.receiver]
+      }
+
+      loki.write "local" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }

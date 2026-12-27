@@ -1,0 +1,127 @@
+name: scoring-semester
+
+x-logs: &logs
+  driver: syslog
+  options:
+    syslog-address: udp://127.0.0.1:1514
+    syslog-format: rfc5424micro
+    tag: '{{.Name}}'
+
+services:
+  backend:
+    build: .
+    image: scoring-backend:local
+    environment:
+      B_PERCENT: 20
+      AB_SALT: ${AB_SALT:-local}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./candidates:/app/candidates:ro
+    logging: *logs
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    build: ./frontend
+    image: scoring-frontend:local
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    logging: *logs
+
+  airflow:
+    build:
+      context: ./dags
+      additional_contexts:
+        project: .
+    image: scoring-airflow:local
+    environment:
+      SCORING_BATCH: ${SCORING_BATCH:-}
+      SCORING_PASSWORD: ${SCORING_PASSWORD:?Set SCORING_PASSWORD in .env}
+      AIRFLOW__CORE__DAGS_FOLDER: /app/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__CORE__PARALLELISM: 2
+      AIRFLOW__API__WORKERS: 1
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/passwords.json
+    command:
+      - bash
+      - -c
+      - |
+        python -c 'import json, os; print(json.dumps({"admin": os.environ["SCORING_PASSWORD"]}))' > /opt/airflow/passwords.json
+        exec airflow standalone
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - airflow:/opt/airflow
+      - ./data:/input:ro
+      - ./candidates:/app/candidates
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8080/api/v2/monitor/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+
+  grafana:
+    image: grafana/grafana:12.3.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${SCORING_PASSWORD:?Set SCORING_PASSWORD in .env}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/scoring.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./monitoring/local/datasources.yaml:/etc/grafana/provisioning/datasources/scoring.yaml:ro
+      - ./monitoring/local/dashboards.yaml:/etc/grafana/provisioning/dashboards/scoring.yaml:ro
+      - ./monitoring/local/scoring.json:/etc/grafana/dashboards/scoring.json:ro
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - prometheus:/prometheus
+      - ./monitoring/local/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/local/alerts.yaml:/etc/prometheus/alerts.yaml:ro
+
+  alertmanager:
+    image: prom/alertmanager:v0.29.0
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - alertmanager:/alertmanager
+      - ./monitoring/local/alertmanager.yaml:/etc/alertmanager/alertmanager.yml:ro
+
+  loki:
+    image: grafana/loki:3.6.3
+    command:
+      - -config.file=/etc/loki/local-config.yaml
+      - -reporting.enabled=false
+      - -ruler.alertmanager-url=http://alertmanager:9093
+      - -ruler.storage.type=local
+      - -ruler.storage.local.directory=/etc/loki/rules
+    volumes:
+      - loki:/loki
+      - ./monitoring/local/errors.yaml:/etc/loki/rules/fake/errors.yaml:ro
+
+  alloy:
+    image: grafana/alloy:v1.12.2
+    command: ["run", "--disable-reporting", "/etc/alloy/config.alloy"]
+    ports:
+      - "127.0.0.1:1514:1514/udp"
+    volumes:
+      - ./monitoring/local/config.alloy:/etc/alloy/config.alloy:ro
+
+volumes:
+  airflow:
+  alertmanager:
+  grafana:
+  prometheus:
+  loki:

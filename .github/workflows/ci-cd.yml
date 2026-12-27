@@ -1,0 +1,97 @@
+name: Scoring
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: scoring-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend: ${{ steps.push.outputs.backend }}
+      frontend: ${{ steps.push.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.22.2
+      - name: Build
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker build -t "$repo-backend:$tag" .
+          docker build -t "$repo-frontend:$tag" frontend
+          echo "BACKEND=$repo-backend:$tag" >> "$GITHUB_ENV"
+          echo "FRONTEND=$repo-frontend:$tag" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          helm lint k8s --strict
+          docker network create scoring
+          docker run -d --name backend --network scoring --read-only --user 10001 --cap-drop ALL \
+            -p 127.0.0.1:8000:8000 -e AB_SALT=ci "$BACKEND"
+          docker run -d --name frontend --network scoring --read-only --user 101 --cap-drop ALL \
+            -p 127.0.0.1:8080:8080 --tmpfs /tmp "$FRONTEND"
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/metrics > /dev/null
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/ > /dev/null
+          python3 scripts/smoke.py http://127.0.0.1:8000
+          python3 scripts/smoke.py http://127.0.0.1:8080
+
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.77.0
+      - name: Security scan
+        env:
+          TRIVY_DISABLE_TELEMETRY: "true"
+        run: |
+          trivy fs --scanners secret --exit-code 1 .
+          trivy config --severity HIGH,CRITICAL --exit-code 1 .
+          for image in "$BACKEND" "$FRONTEND"; do
+            trivy image --image-src docker --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 "$image"
+          done
+
+      - name: Push to GHCR
+        id: push
+        if: github.ref == 'refs/heads/main' && vars.DEPLOY == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$BACKEND"
+          docker push "$FRONTEND"
+          docker image inspect --format 'backend={{index .RepoDigests 0}}' "$BACKEND" >> "$GITHUB_OUTPUT"
+          docker image inspect --format 'frontend={{index .RepoDigests 0}}' "$FRONTEND" >> "$GITHUB_OUTPUT"
+
+  staging:
+    needs: build
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: staging
+      backend: ${{ needs.build.outputs.backend }}
+      frontend: ${{ needs.build.outputs.frontend }}
+    secrets:
+      KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+
+  production:
+    needs: [build, staging]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: production
+      backend: ${{ needs.build.outputs.backend }}
+      frontend: ${{ needs.build.outputs.frontend }}
+    secrets:
+      KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}

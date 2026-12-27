@@ -1,0 +1,231 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: scoring
+  labels:
+    release: obs
+spec:
+  namespaceSelector:
+    matchNames: [scoring-staging, scoring-production]
+  selector:
+    matchLabels:
+      app: backend
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: scoring
+  labels:
+    release: obs
+spec:
+  groups:
+    - name: scoring
+      rules:
+        - alert: ScoringDown
+          expr: |
+            kube_deployment_spec_replicas{namespace=~"scoring-(staging|production)", deployment="backend"} > 0
+            unless on(namespace) (up{service="backend"} == 1)
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'В {{ $labels.namespace }} ни одна реплика backend не отдает метрики'
+        - alert: ScoringSlow
+          expr: |
+            histogram_quantile(0.95, sum by (namespace, version, le) (
+              rate(scoring_request_seconds_bucket[5m])
+            )) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'В {{ $labels.namespace }} p95 для модели {{ $labels.version }} выше 500 мс'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: scoring-log-rules
+data:
+  errors.yaml: |
+    groups:
+      - name: scoring
+        rules:
+          - alert: ScoringErrors
+            expr: sum by (namespace) (count_over_time({app="backend"} |= "ERROR" [5m])) >= 3
+            labels:
+              severity: critical
+            annotations:
+              summary: 'В {{ $labels.namespace }} за 5 минут минимум 3 записи ERROR в логах backend'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: scoring-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  scoring.json: |
+    {
+      "uid": "scoring",
+      "title": "Кредитный скоринг",
+      "schemaVersion": 39,
+      "refresh": "30s",
+      "time": {"from": "now-1h", "to": "now"},
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Скоринги в секунду",
+          "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{
+            "refId": "A", "legendFormat": "{{namespace}} / {{version}} / класс {{decision}}",
+            "expr": "sum by (namespace, version, decision) (rate(scoring_predictions_total[5m]))"
+          }]
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Время расчета, p95 в мс",
+          "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{
+            "refId": "A", "legendFormat": "{{namespace}} / {{version}}",
+            "expr": "1000 * histogram_quantile(0.95, sum by (namespace, version, le) (rate(scoring_request_seconds_bucket[5m])))"
+          }]
+        },
+        {
+          "id": 7, "type": "timeseries", "title": "Доля запросов по моделям за 5 минут",
+          "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "decimals": 1}},
+          "targets": [{
+            "refId": "A", "legendFormat": "{{namespace}} / {{version}}",
+            "expr": "100 * sum by (namespace, version) (rate(scoring_predictions_total[5m])) / on (namespace) group_left() (sum by (namespace) (rate(scoring_predictions_total[5m])) > 0)"
+          }]
+        },
+        {
+          "id": 8, "type": "timeseries", "title": "Доля прогнозов дефолта по моделям за 5 минут",
+          "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "decimals": 1}},
+          "targets": [{
+            "refId": "A", "legendFormat": "{{namespace}} / {{version}}",
+            "expr": "100 * (sum by (namespace, version) (rate(scoring_predictions_total{decision=\"1\"}[5m])) or 0 * sum by (namespace, version) (rate(scoring_predictions_total[5m]))) / (sum by (namespace, version) (rate(scoring_predictions_total[5m])) > 0)"
+          }]
+        },
+        {
+          "id": 9, "type": "row", "title": "Качество рабочих моделей на тесте из 6 000 клиентов. Порог 0,5",
+          "gridPos": {"x": 0, "y": 16, "w": 24, "h": 1},
+          "collapsed": false, "panels": []
+        },
+        {
+          "id": 10, "type": "bargauge", "title": "ROC-AUC",
+          "gridPos": {"x": 0, "y": 17, "w": 6, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "options": {"orientation": "horizontal", "displayMode": "basic"},
+          "fieldConfig": {"defaults": {"min": 0, "max": 1, "decimals": 4, "color": {"mode": "palette-classic"}}},
+          "targets": [{
+            "refId": "A", "instant": true, "range": false, "legendFormat": "{{version}} / {{namespace}}",
+            "expr": "max by (namespace, version) (scoring_model_quality{stage=\"active\",metric=\"roc_auc\"})"
+          }]
+        },
+        {
+          "id": 11, "type": "bargauge", "title": "F1",
+          "gridPos": {"x": 6, "y": 17, "w": 6, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "options": {"orientation": "horizontal", "displayMode": "basic"},
+          "fieldConfig": {"defaults": {"min": 0, "max": 1, "decimals": 4, "color": {"mode": "palette-classic"}}},
+          "targets": [{
+            "refId": "A", "instant": true, "range": false, "legendFormat": "{{version}} / {{namespace}}",
+            "expr": "max by (namespace, version) (scoring_model_quality{stage=\"active\",metric=\"f1\"})"
+          }]
+        },
+        {
+          "id": 12, "type": "bargauge", "title": "Precision",
+          "description": "Какая доля прогнозов дефолта подтвердилась.",
+          "gridPos": {"x": 12, "y": 17, "w": 6, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "options": {"orientation": "horizontal", "displayMode": "basic"},
+          "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "decimals": 1, "color": {"mode": "palette-classic"}}},
+          "targets": [{
+            "refId": "A", "instant": true, "range": false, "legendFormat": "{{version}} / {{namespace}}",
+            "expr": "max by (namespace, version) (scoring_model_quality{stage=\"active\",metric=\"precision\"})"
+          }]
+        },
+        {
+          "id": 13, "type": "bargauge", "title": "Recall",
+          "description": "Какую долю фактических дефолтов нашла модель.",
+          "gridPos": {"x": 18, "y": 17, "w": 6, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "options": {"orientation": "horizontal", "displayMode": "basic"},
+          "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "decimals": 1, "color": {"mode": "palette-classic"}}},
+          "targets": [{
+            "refId": "A", "instant": true, "range": false, "legendFormat": "{{version}} / {{namespace}}",
+            "expr": "max by (namespace, version) (scoring_model_quality{stage=\"active\",metric=\"recall\"})"
+          }]
+        },
+        {
+          "id": 14, "type": "bargauge", "title": "Ложные прогнозы дефолта (FP)",
+          "gridPos": {"x": 0, "y": 24, "w": 12, "h": 5},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "options": {"orientation": "horizontal", "displayMode": "basic"},
+          "fieldConfig": {"defaults": {"min": 0, "decimals": 0, "color": {"mode": "palette-classic"}}},
+          "targets": [{
+            "refId": "A", "instant": true, "range": false, "legendFormat": "{{version}} / {{namespace}}",
+            "expr": "max by (namespace, version) (scoring_confusion{actual=\"0\",predicted=\"1\"})"
+          }]
+        },
+        {
+          "id": 15, "type": "bargauge", "title": "Пропущенные дефолты (FN)",
+          "gridPos": {"x": 12, "y": 24, "w": 12, "h": 5},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "options": {"orientation": "horizontal", "displayMode": "basic"},
+          "fieldConfig": {"defaults": {"min": 0, "decimals": 0, "color": {"mode": "palette-classic"}}},
+          "targets": [{
+            "refId": "A", "instant": true, "range": false, "legendFormat": "{{version}} / {{namespace}}",
+            "expr": "max by (namespace, version) (scoring_confusion{actual=\"1\",predicted=\"0\"})"
+          }]
+        },
+        {
+          "id": 16, "type": "row", "title": "Ресурсы и логи",
+          "gridPos": {"x": 0, "y": 29, "w": 24, "h": 1},
+          "collapsed": false, "panels": []
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "CPU, ядра",
+          "gridPos": {"x": 0, "y": 30, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{
+            "refId": "A", "legendFormat": "{{namespace}} / {{pod}}",
+            "expr": "sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\"scoring-(staging|production)\", container!=\"\", container!=\"POD\", metrics_path=\"/metrics/cadvisor\"}[5m]))"
+          }]
+        },
+        {
+          "id": 4, "type": "timeseries", "title": "Память, МиБ",
+          "gridPos": {"x": 12, "y": 30, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{
+            "refId": "A", "legendFormat": "{{namespace}} / {{pod}}",
+            "expr": "sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"scoring-(staging|production)\", container!=\"\", container!=\"POD\", metrics_path=\"/metrics/cadvisor\"}) / 1024^2"
+          }]
+        },
+        {
+          "id": 5, "type": "timeseries", "title": "Доступные реплики",
+          "gridPos": {"x": 0, "y": 38, "w": 8, "h": 9},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{
+            "refId": "A", "legendFormat": "{{namespace}} / {{deployment}}",
+            "expr": "kube_deployment_status_replicas_available{namespace=~\"scoring-(staging|production)\"}"
+          }]
+        },
+        {
+          "id": 6, "type": "logs", "title": "Ошибки API",
+          "gridPos": {"x": 8, "y": 38, "w": 16, "h": 9},
+          "datasource": {"type": "loki", "uid": "loki"},
+          "targets": [{
+            "refId": "A", "expr": "{app=\"backend\"} |= \"ERROR\""
+          }]
+        }
+      ]
+    }

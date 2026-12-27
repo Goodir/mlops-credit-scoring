@@ -1,0 +1,379 @@
+{
+  "batch": "c5dd078c97a7494d",
+  "source": "demo",
+  "rows": 2169,
+  "drift_share": 0.0,
+  "data_drift": false,
+  "A": {
+    "auc_reference": 0.7491,
+    "auc_current": 0.7874,
+    "performance_decay": false,
+    "calibration_change": 0.0226,
+    "possible_concept_drift": false,
+    "f1": 0.4225,
+    "precision": 0.6842,
+    "recall": 0.3056
+  },
+  "B": {
+    "auc_reference": 0.7549,
+    "auc_current": 0.794,
+    "performance_decay": false,
+    "calibration_change": 0.0194,
+    "possible_concept_drift": false,
+    "f1": 0.4932,
+    "precision": 0.6741,
+    "recall": 0.3889
+  },
+  "history": {
+    "2026-12-13": {
+      "rows": 2399,
+      "drift_share": 0.0,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7744,
+        "performance_decay": false,
+        "calibration_change": 0.024,
+        "possible_concept_drift": false,
+        "f1": 0.4286,
+        "precision": 0.6694,
+        "recall": 0.3152
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7804,
+        "performance_decay": false,
+        "calibration_change": 0.0229,
+        "possible_concept_drift": false,
+        "f1": 0.4915,
+        "precision": 0.6558,
+        "recall": 0.393
+      }
+    },
+    "2026-12-14": {
+      "rows": 1960,
+      "drift_share": 0.07692307692307693,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7796,
+        "performance_decay": false,
+        "calibration_change": 0.0189,
+        "possible_concept_drift": false,
+        "f1": 0.4239,
+        "precision": 0.6888,
+        "recall": 0.3061
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7822,
+        "performance_decay": false,
+        "calibration_change": 0.0177,
+        "possible_concept_drift": false,
+        "f1": 0.4971,
+        "precision": 0.6923,
+        "recall": 0.3878
+      }
+    },
+    "2026-12-15": {
+      "rows": 2099,
+      "drift_share": 0.0,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7732,
+        "performance_decay": false,
+        "calibration_change": 0.0207,
+        "possible_concept_drift": false,
+        "f1": 0.4165,
+        "precision": 0.6733,
+        "recall": 0.3016
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7759,
+        "performance_decay": false,
+        "calibration_change": 0.019,
+        "possible_concept_drift": false,
+        "f1": 0.4709,
+        "precision": 0.6535,
+        "recall": 0.3681
+      }
+    },
+    "2026-12-16": {
+      "rows": 1774,
+      "drift_share": 0.0,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.767,
+        "performance_decay": false,
+        "calibration_change": 0.0309,
+        "possible_concept_drift": false,
+        "f1": 0.4075,
+        "precision": 0.6374,
+        "recall": 0.2995
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7639,
+        "performance_decay": false,
+        "calibration_change": 0.0293,
+        "possible_concept_drift": false,
+        "f1": 0.4805,
+        "precision": 0.6256,
+        "recall": 0.3901
+      }
+    },
+    "2026-12-17": {
+      "rows": 1788,
+      "drift_share": 0.15384615384615385,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7324,
+        "performance_decay": false,
+        "calibration_change": 0.0169,
+        "possible_concept_drift": false,
+        "f1": 0.3914,
+        "precision": 0.686,
+        "recall": 0.2738
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7346,
+        "performance_decay": false,
+        "calibration_change": 0.0224,
+        "possible_concept_drift": false,
+        "f1": 0.4578,
+        "precision": 0.6773,
+        "recall": 0.3457
+      }
+    },
+    "2026-12-18": {
+      "rows": 1554,
+      "drift_share": 0.46153846153846156,
+      "data_drift": true,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7194,
+        "performance_decay": false,
+        "calibration_change": 0.0279,
+        "possible_concept_drift": false,
+        "f1": 0.397,
+        "precision": 0.723,
+        "recall": 0.2737
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.728,
+        "performance_decay": false,
+        "calibration_change": 0.0284,
+        "possible_concept_drift": false,
+        "f1": 0.4522,
+        "precision": 0.7065,
+        "recall": 0.3325
+      }
+    },
+    "2026-12-19": {
+      "rows": 1600,
+      "drift_share": 0.46153846153846156,
+      "data_drift": true,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.6997,
+        "performance_decay": true,
+        "calibration_change": 0.0633,
+        "possible_concept_drift": true,
+        "f1": 0.3666,
+        "precision": 0.6909,
+        "recall": 0.2495
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7034,
+        "performance_decay": true,
+        "calibration_change": 0.0579,
+        "possible_concept_drift": true,
+        "f1": 0.4253,
+        "precision": 0.6845,
+        "recall": 0.3085
+      }
+    },
+    "2026-12-20": {
+      "rows": 1416,
+      "drift_share": 0.46153846153846156,
+      "data_drift": true,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.6802,
+        "performance_decay": true,
+        "calibration_change": 0.0786,
+        "possible_concept_drift": true,
+        "f1": 0.3435,
+        "precision": 0.7111,
+        "recall": 0.2264
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.6901,
+        "performance_decay": true,
+        "calibration_change": 0.0743,
+        "possible_concept_drift": true,
+        "f1": 0.4108,
+        "precision": 0.7176,
+        "recall": 0.2877
+      }
+    },
+    "2026-12-21": {
+      "rows": 2349,
+      "drift_share": 0.46153846153846156,
+      "data_drift": true,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7136,
+        "performance_decay": true,
+        "calibration_change": 0.051,
+        "possible_concept_drift": true,
+        "f1": 0.3763,
+        "precision": 0.7205,
+        "recall": 0.2546
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7177,
+        "performance_decay": true,
+        "calibration_change": 0.0497,
+        "possible_concept_drift": false,
+        "f1": 0.447,
+        "precision": 0.7128,
+        "recall": 0.3256
+      }
+    },
+    "2026-12-22": {
+      "rows": 1577,
+      "drift_share": 0.46153846153846156,
+      "data_drift": true,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7305,
+        "performance_decay": false,
+        "calibration_change": 0.0443,
+        "possible_concept_drift": false,
+        "f1": 0.3566,
+        "precision": 0.6667,
+        "recall": 0.2434
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7365,
+        "performance_decay": false,
+        "calibration_change": 0.0382,
+        "possible_concept_drift": false,
+        "f1": 0.4318,
+        "precision": 0.6751,
+        "recall": 0.3174
+      }
+    },
+    "2026-12-23": {
+      "rows": 2265,
+      "drift_share": 0.07692307692307693,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7641,
+        "performance_decay": false,
+        "calibration_change": 0.0138,
+        "possible_concept_drift": false,
+        "f1": 0.4043,
+        "precision": 0.7037,
+        "recall": 0.2836
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7632,
+        "performance_decay": false,
+        "calibration_change": 0.0075,
+        "possible_concept_drift": false,
+        "f1": 0.4699,
+        "precision": 0.6895,
+        "recall": 0.3563
+      }
+    },
+    "2026-12-24": {
+      "rows": 1586,
+      "drift_share": 0.0,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7701,
+        "performance_decay": false,
+        "calibration_change": 0.0217,
+        "possible_concept_drift": false,
+        "f1": 0.4043,
+        "precision": 0.7197,
+        "recall": 0.2811
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7729,
+        "performance_decay": false,
+        "calibration_change": 0.019,
+        "possible_concept_drift": false,
+        "f1": 0.4798,
+        "precision": 0.6831,
+        "recall": 0.3698
+      }
+    },
+    "2026-12-25": {
+      "rows": 1533,
+      "drift_share": 0.07692307692307693,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7774,
+        "performance_decay": false,
+        "calibration_change": 0.0233,
+        "possible_concept_drift": false,
+        "f1": 0.4306,
+        "precision": 0.671,
+        "recall": 0.3171
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.7833,
+        "performance_decay": false,
+        "calibration_change": 0.022,
+        "possible_concept_drift": false,
+        "f1": 0.5095,
+        "precision": 0.6768,
+        "recall": 0.4085
+      }
+    },
+    "2026-12-26": {
+      "rows": 2169,
+      "drift_share": 0.0,
+      "data_drift": false,
+      "A": {
+        "auc_reference": 0.7491,
+        "auc_current": 0.7874,
+        "performance_decay": false,
+        "calibration_change": 0.0226,
+        "possible_concept_drift": false,
+        "f1": 0.4225,
+        "precision": 0.6842,
+        "recall": 0.3056
+      },
+      "B": {
+        "auc_reference": 0.7549,
+        "auc_current": 0.794,
+        "performance_decay": false,
+        "calibration_change": 0.0194,
+        "possible_concept_drift": false,
+        "f1": 0.4932,
+        "precision": 0.6741,
+        "recall": 0.3889
+      }
+    }
+  }
+}

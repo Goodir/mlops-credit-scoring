@@ -1,0 +1,9 @@
+groups:
+  - name: scoring
+    rules:
+      - alert: ScoringErrors
+        expr: sum(count_over_time({app="backend"} |= "ERROR" [5m])) >= 3
+        labels:
+          severity: critical
+        annotations:
+          summary: За 5 минут минимум 3 записи ERROR в логах API

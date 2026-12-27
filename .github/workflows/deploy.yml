@@ -1,0 +1,50 @@
+name: Deploy and monitor
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      backend:
+        type: string
+        required: true
+      frontend:
+        type: string
+        required: true
+    secrets:
+      KUBECONFIG_B64:
+        required: true
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, x64]
+    environment: ${{ inputs.target }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.22.2
+      - name: Deploy and monitor
+        env:
+          NS: scoring-${{ inputs.target }}
+          BACKEND: ${{ inputs.backend }}
+          FRONTEND: ${{ inputs.frontend }}
+          HOST: ${{ vars.INGRESS_HOST }}
+          TLS_SECRET: ${{ vars.TLS_SECRET }}
+          PULL_SECRET: ${{ vars.PULL_SECRET }}
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          KUBECONFIG=$(mktemp)
+          export KUBECONFIG
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          echo "$KUBECONFIG_B64" | base64 --decode > "$KUBECONFIG"
+          helm upgrade --install scoring k8s -n "$NS" --atomic --wait --timeout 5m \
+            --set-string backendImage="$BACKEND",frontendImage="$FRONTEND" \
+            --set-string host="${HOST:?INGRESS_HOST}",pullSecret="$PULL_SECRET",tlsSecret="$TLS_SECRET"
+          kubectl -n "$NS" logs job/scoring-smoke
+          kubectl -n "$NS" get deployment,hpa,ingress
