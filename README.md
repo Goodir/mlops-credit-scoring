@@ -2,7 +2,45 @@
 
 Сервис оценивает вероятность дефолта в следующем месяце по лимиту карты и истории платежей за полгода. Обе модели обучены в PyTorch и работают в API через ONNX Runtime.
 
-В тестовой выборке из 6 000 клиентов было 1 327 дефолтов. При пороге 0,5 модель A нашла 389 из них, а B нашла 493. У B на 68 ложных срабатываний больше. [Все результаты](reports/README.md) можно посмотреть без запуска проекта.
+## Результаты
+
+В [тестовой выборке](reports/README.md) из 6 000 клиентов было 1 327 дефолтов. При пороге 0,5 модель A нашла 389 из них, а B нашла 493. У B на 68 ложных срабатываний больше.
+
+В [нагрузочном тесте](reports/README.md#нагрузка-и-ab) прошли все 3 000 запросов. При 8 потоках получилось 665 запросов в секунду, p95 составил 23,55 мс.
+
+<details>
+<summary>Grafana. Качество моделей, дрифт за 14 дней и A/B-тест</summary>
+
+В имитации 20 декабря сдвиг был у 6 из 13 признаков. ROC-AUC упал до 0,68 у A и до 0,69 у B. Внизу показаны доли запросов с запуска API.
+
+![Динамика метрик моделей A и B, дрифт признаков и доли запросов](reports/screenshots/grafana.png)
+
+</details>
+
+<details>
+<summary>Airflow. Обе модели прошли переобучение и проверку ONNX</summary>
+
+В выбранном запуске выполнены все четыре задачи. Розовым слева отмечены задачи, которые Airflow пропустил в других запусках.
+
+![Успешный запуск scoring_retrain](reports/screenshots/airflow.png)
+
+</details>
+
+<details>
+<summary>GitHub Actions. Сборка, тесты, Trivy и обновление приложения в kind</summary>
+
+[Запуск на GitHub](https://github.com/Goodir/mlops-credit-scoring/actions/runs/52036821613). Запрос к `/predict` прошел до и после обновления.
+
+![Шаги проверки в GitHub Actions](reports/screenshots/actions.png)
+
+</details>
+
+<details>
+<summary>Kubernetes. Работают по две копии frontend и backend, HPA получает метрики CPU</summary>
+
+![Вывод kubectl get pods,hpa после обновления в GitHub Actions](reports/screenshots/kubernetes.png)
+
+</details>
 
 ## Как запустить
 
@@ -28,7 +66,7 @@ docker compose up -d --build --wait
 
 Логин для Grafana и Airflow `admin`, пароль указан в `.env` в строке `SCORING_PASSWORD`. Для остановки всех сервисов достаточно `docker compose down`.
 
-После первой проверки в Airflow на графиках появятся 14 дней смоделированных данных. Новые модели после переобучения остаются в `candidates/`. В API версии автоматически не меняются.
+Графики за 14 дней появятся после первой проверки в Airflow. После переобучения новые модели сохраняются в `candidates/`. В API версии автоматически не меняются.
 
 ## Ноутбуки и документация
 
@@ -42,7 +80,7 @@ docker compose up -d --build --wait
 | [Kubernetes и GitHub Actions](k8s/README.md) | Как собрать, проверить и обновить приложение в тестовом и рабочем окружениях |
 | [Terraform](terraform/README.md) | Как создать сеть, кластер Kubernetes и хранилище для DVC в Yandex Cloud |
 
-Запуск в Compose и обновление в Kubernetes (kind) проверены локально. Для Terraform проверены конфигурация и тестовый план. В облаке проект не запускался.
+Compose проверен локально. Для Terraform проверены конфигурация и тестовый план. В облаке проект не запускался.
 
 <details>
 <summary>Если на Linux у Airflow нет прав на запись в candidates</summary>
