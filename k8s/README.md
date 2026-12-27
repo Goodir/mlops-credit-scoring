@@ -39,7 +39,9 @@ kubectl -n scoring-staging port-forward svc/frontend 18080:80
 
 ## Деплой из GitHub
 
-По умолчанию [GitHub Actions](../.github/workflows/ci-cd.yml) собирает оба образа, проверяет прогнозы и запускает Trivy. [Деплой](../.github/workflows/deploy.yml) включается отдельно.
+[GitHub Actions](../.github/workflows/ci-cd.yml) собирает образы, проверяет прогнозы и запускает Trivy. В тестовом кластере kind доля группы B меняется с 10% до 20%. До и после обновления проверяется `/predict`. Список подов и загрузку CPU для HPA можно посмотреть в Summary.
+
+Для [деплоя в staging и production](../.github/workflows/deploy.yml) нужно выполнить четыре шага.
 
 1. Настроить свой runner на Linux x64 с Git и kubectl. Добавить его IP в `admin_cidrs`. Если kubeconfig использует `yc`, настроить и его. На этом runner запускать только доверенный код.
 2. В GitHub разрешить деплой из `main` в `staging` и `production`. В каждом окружении задать домен в `INGRESS_HOST`, а kubeconfig для своего namespace в формате base64 сохранить в секрете `KUBECONFIG_B64`.

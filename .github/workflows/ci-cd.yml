@@ -63,6 +63,36 @@ jobs:
             trivy image --image-src docker --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 "$image"
           done
 
+      - name: Start kind and metrics-server
+        run: |
+          kind create cluster --wait 120s
+          kind load docker-image "$BACKEND" "$FRONTEND"
+          kubectl create secret generic scoring-ab --from-literal=AB_SALT="$(openssl rand -hex 16)"
+          curl -fsSL --retry 3 https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.8.1/components.yaml -o metrics.yaml
+          echo "4a672c4891902573a3ff753cece5de1bf1f55dd053403dfec39df9d1636b7ff1  metrics.yaml" | sha256sum -c
+          kubectl apply -f metrics.yaml
+          # В одноразовом kind у kubelet самоподписанный сертификат.
+          kubectl -n kube-system patch deployment metrics-server --type=json \
+            -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+
+      - name: Install and test API in Kubernetes
+        run: |
+          helm install scoring k8s --atomic --wait --timeout 5m \
+            --set-string backendImage="$BACKEND",frontendImage="$FRONTEND" --set bPercent=10
+          kubectl logs job/scoring-smoke
+
+      - name: Rolling update and HPA
+        run: |
+          helm upgrade scoring k8s --atomic --wait --timeout 5m \
+            --set-string backendImage="$BACKEND",frontendImage="$FRONTEND"
+          kubectl rollout status deployment/backend --timeout=90s
+          kubectl logs job/scoring-smoke
+          kubectl wait --for=condition=ScalingActive hpa/backend --timeout=120s
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo '$ kubectl get pods,hpa' >> "$GITHUB_STEP_SUMMARY"
+          kubectl get pods,hpa | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Push to GHCR
         id: push
         if: github.ref == 'refs/heads/main' && vars.DEPLOY == 'true'
