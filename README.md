@@ -8,6 +8,20 @@
 
 В [нагрузочном тесте](reports/README.md#нагрузка-и-ab) прошли все 3 000 запросов. При 8 потоках получилось 665 запросов в секунду, p95 составил 23,55 мс.
 
+### Этапы проекта
+
+| Этап | Где смотреть |
+| --- | --- |
+| 1. Подготовка модели к промышленной эксплуатации | [Обучение, ONNX и оптимизация](01_models.ipynb), [нагрузочное тестирование](02_api.ipynb), [отчёт](reports/) |
+| 2. Cloud Infrastructure as Code | [Terraform](terraform/). Конфигурация инфраструктуры Yandex Cloud |
+| 3. Контейнеризация и оркестрация | [Dockerfile](Dockerfile), [Docker Compose](compose.yaml), [Kubernetes и Helm](k8s/) |
+| 4. Дополненный CI/CD-пайплайн | [GitHub Actions](.github/workflows/), [история запусков](https://github.com/Goodir/mlops-credit-scoring/actions) |
+| 5. Мониторинг и observability | [Мониторинг](monitoring/). Prometheus, Grafana, Loki, Alertmanager и инструкции по реагированию на инциденты |
+| 6. Мониторинг дрифта и управление моделями | [Проверка дрифта](scripts/drift.py), [метрики качества](scripts/quality.py), [A/B-тестирование](app.py) |
+| 7. Пайплайн переобучения и автоматизация | [Airflow DAG](dags/retrain.py), [условия переобучения](dags/README.md) |
+
+Compose проверен локально. Для Terraform проверены конфигурация и тестовый план. В облаке проект не запускался.
+
 <details>
 <summary>Grafana. Качество моделей, дрифт за 14 дней и A/B-тест</summary>
 
@@ -67,20 +81,6 @@ docker compose up -d --build --wait
 Логин для Grafana и Airflow `admin`, пароль указан в `.env` в строке `SCORING_PASSWORD`. Для остановки всех сервисов достаточно `docker compose down`.
 
 Графики за 14 дней появятся после первой проверки в Airflow. После переобучения новые модели сохраняются в `candidates/`. В API версии автоматически не меняются.
-
-## Ноутбуки и документация
-
-| Раздел | Что в нем |
-| --- | --- |
-| [01_models.ipynb](01_models.ipynb) | Подготовка данных, обучение A и B, проверка ONNX, квантизация и замеры на CPU и GPU |
-| [02_api.ipynb](02_api.ipynb) | Нагрузочный тест через Nginx и сравнение групп A/B |
-| [Отчет](reports/README.md) | Качество, скорость, результаты под нагрузкой и пример дрифта |
-| [Airflow и Evidently](dags/README.md) | Откуда берутся заявки по дням, когда запускается переобучение и как подключить свой CSV |
-| [Мониторинг](monitoring/README.md) | Как читать графики в Grafana, найти логи в Loki и проверить причину алерта |
-| [Kubernetes и GitHub Actions](k8s/README.md) | Как собрать, проверить и обновить приложение в тестовом и рабочем окружениях |
-| [Terraform](terraform/README.md) | Как создать сеть, кластер Kubernetes и хранилище для DVC в Yandex Cloud |
-
-Compose проверен локально. Для Terraform проверены конфигурация и тестовый план. В облаке проект не запускался.
 
 <details>
 <summary>Если на Linux у Airflow нет прав на запись в candidates</summary>
